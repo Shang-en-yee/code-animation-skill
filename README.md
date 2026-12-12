@@ -1,50 +1,49 @@
-# code-animation-skill
-
-> 把一个抽象概念做成 1–2 分钟动画的 agent skill。
-> 写 `storyboard.json` → 校验 → 渲染 → **自动质检**。
-
-这是从《引力》那支片子里抽出来的完整流水线，装进 agent 就能复刻同一套质感。
-
-成片与实验记录 → [gravity-code-animation](https://github.com/Shang-en-yee/gravity-code-animation)
+> **历史快照**　本仓库为 2026 年 11–12 月的存档，后续维护迁移至 [github.com/Shaun-wei-ly](https://github.com/Shaun-wei-ly)。
 
 ---
 
-## 为什么需要它
+# code-animation-skill（历史快照）
 
-做第一支片子时，**八成的返工来自没有验收标准**：
+面向 agent 的动画生产流程包：由 `storyboard.json` 生成 1–2 分钟短片的完整链路，含校验、渲染与自动质检。
 
-- 以为"动感不够"是运动幅度问题，测了三轮才发现是信息密度问题
-- 花最多力气做标注和结构，它们只贡献了 10% 的观感
-- 换了个编码器，指标从 1.13 掉到 0.63，其实片子没变差
+由《引力》一片的生产流程抽取而成，目标是将该流程的**验收标准**而非渲染代码移交给其他执行者。
 
-所以这个 skill 的重点不是代码，是**判断标准**：
+## 背景
 
-| 文件 | 里面是什么 |
+首片制作中的主要返工来源为验收标准缺失，具体表现为三类：
+
+| 现象 | 实际原因 |
 |---|---|
-| `SKILL.md` | 完整流程 + 六层架构 + 五条血泪规则 |
+| 「运动感不足」 | 信息密度不足，而非运动幅度不足 |
+| 结构与标注投入最大 | 二者对观感的贡献低于预期，但影响信息密度指标 |
+| 更换编码器后指标下降 | 测量对象为编码产物而非源帧 |
+
+因此本包的核心内容为判定标准，代码量次之。
+
+## 组成
+
+| 文件 | 内容 |
+|---|---|
+| `SKILL.md` | 完整流程、六层架构、五条实现约束 |
 | `reference/thresholds.json` | 四项可量化验收阈值 |
-| `reference/findings.md` | 指标怎么设计、为什么这么调 |
-| `reference/palette.json` | 配色与各层 alpha 的校准值 |
-| `templates/shots/*.json` | 8 个镜头模板的参数 |
-| `examples/gravity.storyboard.json` | 一支两分钟成片的完整分镜，可直接改文案 |
+| `reference/findings.md` | 指标设计与校准依据 |
+| `reference/palette.json` | 配色与各层 alpha 校准值 |
+| `templates/shots/*.json` | 八个镜头模板参数 |
+| `examples/gravity.storyboard.json` | 一支 117 秒成片的完整分镜 |
 
----
-
-## 五步流程
+## 流程
 
 ```bash
 python scripts/lint.py storyboard.json                          # 1. 校验分镜
 python scripts/build.py storyboard.json out.html                # 2. 注入分镜
 python scripts/render.py --html out.html --duration 117 \
-       --fps 30 --out film.mp4                                  # 3. 渲染（0.5s/帧）
+       --fps 30 --out film.mp4                                  # 3. 渲染（约 0.5 秒/帧）
 python scripts/measure.py --frames frames/                      # 4. 质检（测源帧）
-python scripts/make_audio.py score.wav --storyboard storyboard.json   # 5. 配乐
+python scripts/make_audio.py score.wav --storyboard storyboard.json
 python scripts/mux.py --video film.mp4 --audio score.wav --out final.mp4
 ```
 
-`measure.py` 不达标会返回非零退出码——这是流水线能无人值守的关键。
-
----
+`measure.py` 未达阈值时返回非零退出码，用于无人值守流水线。
 
 ## 验收阈值
 
@@ -53,47 +52,41 @@ python scripts/mux.py --video film.mp4 --audio score.wav --out final.mp4
   "coverage_min": 0.20, "luma_range": [16, 30] }
 ```
 
-| 指标 | 含义 | 低于下限会怎样 |
+| 指标 | 定义 | 未达标后果 |
 |---|---|---|
-| `frame_diff` | 相邻帧平均差 | 变成幻灯片 |
-| `moving_ratio` | 有运动的帧占比 | 卡顿感 |
-| `coverage` | 有局部结构的像素占比 | 画面空 |
-| `luma` | 平均亮度 | 低于 16 结构全沉在黑里；高于 30 丢掉暗调 |
+| `frame_diff` | 相邻帧平均差 | 画面近似幻灯片 |
+| `moving_ratio` | 存在运动的帧占比 | 呈现卡顿 |
+| `coverage` | 存在局部结构的像素占比 | 画面信息量不足 |
+| `luma` | 平均亮度 | 低于 16 时结构不可辨；高于 30 时失去暗调 |
 
-**必须测源帧，不要测编码后的 MP4。** 这条有专门的说明。
+测量对象必须为源帧。编码后测量结果不可用于判定。
 
----
-
-## 八个镜头
+## 镜头模板
 
 | kind | 画面 |
 |---|---|
 | `title` / `outro` | 开篇 / 落版 |
-| `orbit` | 椭圆轨道 + 极坐标网格 |
-| `precess` | 进动花瓣线 + 角度盘 |
-| `elevator` | 三维线框舱 + 下落粒子 |
-| `warp` | 透视时空网格 + 引线标注 |
-| `evidence` | 透镜同心环 + 啁啾波形 |
-| `blackhole` | 3D 吸积盘 + 光子环 |
+| `orbit` | 椭圆轨道与极坐标网格 |
+| `precess` | 进动花瓣线与角度盘 |
+| `elevator` | 三维线框舱与下落粒子 |
+| `warp` | 透视时空网格与引线标注 |
+| `evidence` | 透镜同心环与啁啾波形 |
+| `blackhole` | 三维吸积盘与光子环 |
 
-每个模板的参数和实测数据都在 `templates/shots/`。新镜头只写 L2，L1/L3 用现成的 `polarGrid` / `ringTicks` / `drawInstrument` / `drawLeader`。
+新镜头仅需实现 L2 主体层；L1 结构层与 L3 标注层复用 `polarGrid` / `ringTicks` / `drawInstrument` / `drawLeader`。
 
----
+## 五条实现约束
 
-## 五条血泪规则
+1. 不使用 `ctx.shadowBlur`：软件渲染下约 5 秒/帧；改用 1/6 降采样 bloom
+2. 路径与端点的驱动参数必须同源，否则元素逸出边界
+3. 颗粒决定文件体积：α = 0.03 时 1080p30 约 50 KB/帧
+4. 帧格式使用 JPEG：带颗粒的 PNG 编码耗时约为前者四倍
+5. 亮度应通过内容层 alpha 调整，不使用 CSS `brightness`
 
-1. **永远别用 `ctx.shadowBlur`** — 软件渲染下 5 秒/帧。用 1/6 降采样 bloom。
-2. **参数必须同源** — 路径和头部由同一个变量驱动，否则元素会跑出线外。
-3. **颗粒决定文件大小** — α=0.03 时 1080p30 约 50KB/帧。
-4. **帧格式用 JPEG** — 带颗粒的 PNG 编码慢 4 倍。
-5. **亮度不是滤镜** — 不要用 CSS brightness，要提内容层的 alpha。
+## 安装与依赖
 
----
+将目录置于 agent 的 skills 路径下即可，结构符合 `SKILL.md` 约定。
 
-## 安装
-
-把整个文件夹放进 agent 的 skills 目录即可（结构符合 `SKILL.md` 规范）。
-
-依赖：Python 3 + opencv-python + numpy（合成配乐还要 scipy）；渲染需要 Edge/Chrome；混音需要 ffmpeg（`mux.py` 会自动找常见路径，也可用 `FFMPEG` 环境变量指定）。
+依赖：Python 3、opencv-python、numpy、scipy（配乐合成）；渲染需 Edge 或 Chrome；混音需 ffmpeg（`mux.py` 自动查找常见路径，亦可用 `FFMPEG` 环境变量指定）。
 
 MIT License
